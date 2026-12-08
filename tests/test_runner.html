@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aho-Corasick C++ WebAssembly Benchmark & Test Suite (MV3)</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --pass: #22c55e;
+            --fail: #ef4444;
+            --accent: #38bdf8;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 24px;
+            line-height: 1.5;
+        }
+        .container { max-width: 980px; margin: 0 auto; }
+        h1 { margin-top: 0; font-size: 1.55rem; color: var(--accent); }
+        h2 { font-size: 1.15rem; margin-top: 24px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+        }
+        .summary-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .stat-box {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 14px;
+            min-width: 145px;
+        }
+        .stat-label { font-size: 0.78rem; color: var(--muted); }
+        .stat-value { font-size: 1.18rem; font-weight: 700; margin-top: 2px; }
+        .test-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 9px 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .test-item:last-child { border-bottom: none; }
+        .badge {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+        }
+        .badge-pass { background: rgba(34, 197, 94, 0.18); color: var(--pass); }
+        .badge-fail { background: rgba(239, 68, 68, 0.18); color: var(--fail); }
+        .detail { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+        button, .file-label {
+            background: var(--accent);
+            color: #0f172a;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: inline-block;
+        }
+        button:hover, .file-label:hover { opacity: 0.9; }
+        input[type="file"] { display: none; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+            margin-top: 10px;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+            word-break: break-all;
+        }
+        th { color: var(--muted); font-weight: 600; }
+        code {
+            background: #0f172a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #fbbf24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Kiểm Thử &amp; Benchmark Lõi C++ WebAssembly (Aho-Corasick MV3)</h1>
+        <p style="color: var(--muted); margin-top: -8px;">
+            Kiểm thử trực tiếp <code>engine/adblock_wasm.wasm</code> (biên dịch từ C++17 bằng Emscripten SDK)
+        </p>
+
+        <h2>1. Unit Tests Lõi C++ WebAssembly</h2>
+        <div class="card">
+            <div class="summary-bar" id="unit-summary"></div>
+            <div id="unit-list">Đang nạp module WebAssembly...</div>
+        </div>
+
+        <h2>2. Benchmark Thực Tế Với <code>blocklist/easylist.txt</code></h2>
+        <div class="card">
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;">
+                <button id="btn-run-auto">Chạy Benchmark với blocklist/easylist.txt</button>
+                <label class="file-label">
+                    Hoặc chọn file easylist.txt thủ công
+                    <input type="file" id="file-input" accept=".txt">
+                </label>
+                <span id="bench-status" style="color: var(--muted); font-size: 0.9rem;"></span>
+            </div>
+            <div id="bench-output" style="display: none;">
+                <div class="summary-bar" id="bench-stats"></div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Trạng thái</th>
+                            <th>URL Kiểm thử</th>
+                            <th>Pattern khớp trong C++ Wasm (cho Dynamic DNR)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bench-table"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { WasmAdblockEngine } from '../engine/wasm_bridge.js';
+
+        let wasmEngine = null;
+
+        async function runWasmUnitTests() {
+            const results = [];
+            let passed = 0;
+            let failed = 0;
+            const check = (name, cond, detail = '') => {
+                if (cond) passed++; else failed++;
+                results.push({ name, passed: cond, detail });
+            };
+
+            try {
+                wasmEngine = await WasmAdblockEngine.create();
+
+                check(
+                    'WASM #1: Bỏ qua comment (!) và header ([Adblock])',
+                    wasmEngine.parseEasyListLine('! Version: 2026') === '' &&
+                        wasmEngine.parseEasyListLine('[Adblock Plus 2.0]') === '',
+                    'C++ parser lọc chính xác comment và header'
+                );
+                check(
+                    'WASM #2: Bỏ qua Whitelist (@@) và Cosmetic rule (##)',
+                    wasmEngine.parseEasyListLine('@@||ads.com^') === '' &&
+                        wasmEngine.parseEasyListLine('vnexpress.net##.ads-box') === '',
+                    'Không đưa whitelist và cosmetic vào cây DFA mạng'
+                );
+                check(
+                    'WASM #3: Chuẩn hóa Network Rule ||domain^$third-party',
+                    wasmEngine.parseEasyListLine('||pagead2.googlesyndication.com^$third-party') ===
+                        'pagead2.googlesyndication.com',
+                    'Cắt sạch ký tự neo và tùy chọn'
+                );
+                check(
+                    'WASM #4: Loại bỏ rule $domain= và wildcard (*) ở giữa',
+                    wasmEngine.parseEasyListLine('-ads/$domain=~a.com') === '' &&
+                        wasmEngine.parseEasyListLine('.com/watch.*.js') === '',
+                    'Tránh False Positive khi nạp vào Aho-Corasick'
+                );
+
+                wasmEngine.reset();
+                wasmEngine.insertPattern('abce_fake');
+                wasmEngine.insertPattern('bcd_real');
+                wasmEngine.buildAutomaton();
+                const sRes = wasmEngine.matchUrl('https://site.com/abcd_real/img.jpg');
+                check(
+                    'WASM #5: Nhảy Suffix Link chính xác trong C++ DFA',
+                    sRes.matched === true && sRes.pattern === 'bcd_real',
+                    `Khớp pattern "${sRes.pattern}"`
+                );
+
+                wasmEngine.reset();
+                wasmEngine.insertPattern('doubleclick.net');
+                wasmEngine.buildAutomaton();
+                const uRes = wasmEngine.matchUrl('https://ví-dụ.vn/?r=https://doubleclick.net/ad');
+                check(
+                    'WASM #6: Xử lý an toàn URL có ký tự tiếng Việt / UTF-8',
+                    uRes.matched === true && uRes.pattern === 'doubleclick.net',
+                    `Khớp pattern "${uRes.pattern}" sau ký tự UTF-8`
+                );
+            } catch (err) {
+                check('Khởi tạo module C++ WebAssembly', false, err.message || String(err));
+            }
+
+            document.getElementById('unit-summary').innerHTML = `
+                <div class="stat-box"><div class="stat-label">Tổng Testcase</div><div class="stat-value">${passed + failed}</div></div>
+                <div class="stat-box"><div class="stat-label">Đạt (PASSED)</div><div class="stat-value" style="color: var(--pass)">${passed}</div></div>
+                <div class="stat-box"><div class="stat-label">Lỗi (FAILED)</div><div class="stat-value" style="color: ${failed > 0 ? 'var(--fail)' : 'var(--muted)'}">${failed}</div></div>
+            `;
+
+            document.getElementById('unit-list').innerHTML = results.map(r => `
+                <div class="test-item">
+                    <div>
+                        <div style="font-weight: 600;">${r.name}</div>
+                        <div class="detail">${r.detail}</div>
+                    </div>
+                    <span class="badge ${r.passed ? 'badge-pass' : 'badge-fail'}">${r.passed ? 'PASSED' : 'FAILED'}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderBenchmark(text) {
+            const statusEl = document.getElementById('bench-status');
+            statusEl.textContent = 'Đang dựng cây DFA trên C++ WebAssembly...';
+
+            setTimeout(() => {
+                const wasmInfo = wasmEngine.loadEasyList(text);
+
+                const urls = [
+                    'https://vnexpress.net/khoa-hoc-cong-nghe',
+                    'https://securepubads.g.doubleclick.net/pcs/view?xai=AKAOjs',
+                    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',
+                    'https://github.com/torvalds/linux',
+                    'https://adserver.adtech.de/addyn/3.0/1234',
+                    'https://cdn.example.com/assets/app.ads.controller.js?v=1',
+                    'https://scholar.google.com/scholar?q=aho+corasick',
+                    'https://track.adform.net/Serving/TrackPoint/?pm=12345'
+                ];
+
+                const iters = 1000;
+                const t0 = performance.now();
+                for (let i = 0; i < iters; i++) {
+                    for (const u of urls) wasmEngine.matchUrl(u);
+                }
+                const wasmAvgUs = (((performance.now() - t0) * 1000) / (iters * urls.length)).toFixed(3);
+
+                statusEl.textContent = `Hoàn tất! C++ Wasm khởi tạo trong ${wasmInfo.initDurationMs} ms.`;
+                document.getElementById('bench-output').style.display = 'block';
+
+                const s = wasmInfo.stats;
+                document.getElementById('bench-stats').innerHTML = `
+                    <div class="stat-box"><div class="stat-label">Network Rules (C++ Wasm)</div><div class="stat-value">${s.uniquePatterns.toLocaleString()}</div></div>
+                    <div class="stat-box"><div class="stat-label">Cosmetic Rules (##)</div><div class="stat-value">${(s.cosmeticGenericCount + s.cosmeticDomainCount).toLocaleString()}</div></div>
+                    <div class="stat-box"><div class="stat-label">DFA Nodes</div><div class="stat-value">${s.nodeCount.toLocaleString()}</div></div>
+                    <div class="stat-box"><div class="stat-label">RAM C++ Wasm</div><div class="stat-value">${s.memoryMB} MB</div></div>
+                    <div class="stat-box"><div class="stat-label">Khởi tạo C++ Wasm</div><div class="stat-value" style="color: var(--pass)">${wasmInfo.initDurationMs} ms</div></div>
+                    <div class="stat-box"><div class="stat-label">Quét TB (C++ Wasm)</div><div class="stat-value" style="color: var(--accent)">${wasmAvgUs} µs/URL</div></div>
+                `;
+
+                document.getElementById('bench-table').innerHTML = urls.map(url => {
+                    const res = wasmEngine.matchUrl(url);
+                    return `
+                        <tr>
+                            <td><span class="badge ${res.matched ? 'badge-fail' : 'badge-pass'}">${res.matched ? 'BLOCKED' : 'ALLOWED'}</span></td>
+                            <td>${url}</td>
+                            <td>${res.pattern ? `<code>${res.pattern}</code>` : '<span style="color:var(--muted)">—</span>'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }, 30);
+        }
+
+        document.getElementById('btn-run-auto').addEventListener('click', async () => {
+            const statusEl = document.getElementById('bench-status');
+            try {
+                const url = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL)
+                    ? chrome.runtime.getURL('blocklist/easylist.txt')
+                    : '../blocklist/easylist.txt';
+                statusEl.textContent = 'Đang tải blocklist/easylist.txt...';
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const text = await res.text();
+                renderBenchmark(text);
+            } catch (err) {
+                statusEl.textContent = 'Không thể fetch trực tiếp (hãy mở trong Chrome Extension hoặc bấm chọn file thủ công).';
+            }
+        });
+
+        document.getElementById('file-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => renderBenchmark(reader.result);
+            reader.readAsText(file);
+        });
+
+        runWasmUnitTests();
+    </script>
+</body>
+</html>

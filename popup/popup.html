@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aho-Corasick AdBlocker (C++ Wasm)</title>
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="brand">
+                <img src="../icons/icon48.png" alt="Logo" class="logo">
+                <div>
+                    <h1>Aho-Corasick Blocker</h1>
+                    <span class="wasm-tag">C++ WebAssembly &bull; MV2 Blocking</span>
+                </div>
+            </div>
+            <label class="switch" title="Bật / Tắt toàn bộ extension">
+                <input type="checkbox" id="toggle-global" checked>
+                <span class="slider"></span>
+            </label>
+        </header>
+
+        <!-- Current Tab Status -->
+        <section class="card site-card">
+            <div class="site-row">
+                <div class="site-info">
+                    <div class="label">Trang hiện tại</div>
+                    <div class="hostname" id="current-host">Đang tải...</div>
+                </div>
+                <div class="tab-counter">
+                    <div class="counter-num" id="tab-blocked-count">0</div>
+                    <div class="counter-lbl">request đã chặn</div>
+                </div>
+            </div>
+            <button id="btn-whitelist" class="btn-secondary full-width">
+                Tạm dừng trên trang này
+            </button>
+        </section>
+
+        <!-- Engine Telemetry -->
+        <section class="card">
+            <div class="section-title">Thông số Lõi C++ WebAssembly (EasyList)</div>
+            <div class="metrics-grid">
+                <div class="metric-item">
+                    <div class="m-label">Network Rules</div>
+                    <div class="m-val" id="stat-rules">—</div>
+                </div>
+                <div class="metric-item">
+                    <div class="m-label">DFA Nodes</div>
+                    <div class="m-val" id="stat-nodes">—</div>
+                </div>
+                <div class="metric-item">
+                    <div class="m-label">RAM C++ Wasm</div>
+                    <div class="m-val" id="stat-ram">—</div>
+                </div>
+                <div class="metric-item">
+                    <div class="m-label">Tốc độ quét TB</div>
+                    <div class="m-val accent" id="stat-speed">—</div>
+                </div>
+                <div class="metric-item">
+                    <div class="m-label">Tổng đã quét</div>
+                    <div class="m-val" id="stat-scanned">—</div>
+                </div>
+                <div class="metric-item">
+                    <div class="m-label">Tổng đã chặn</div>
+                    <div class="m-val" style="color: var(--danger);" id="stat-blocked">—</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live URL Tester -->
+        <section class="card">
+            <div class="section-title">Kiểm thử nhanh URL bằng C++ Wasm</div>
+            <div class="tester-row">
+                <input
+                    type="text"
+                    id="input-test-url"
+                    placeholder="https://pagead2.googlesyndication.com/..."
+                >
+                <button id="btn-test-url" class="btn-primary">Quét</button>
+            </div>
+            <div id="test-result" class="test-result hidden"></div>
+        </section>
+
+        <!-- Recent Blocks -->
+        <section class="card">
+            <div class="section-header-row">
+                <span class="section-title" style="margin: 0;">Request bị chặn gần đây</span>
+                <span class="muted-small" id="init-time-label"></span>
+            </div>
+            <div class="log-list" id="recent-list">
+                <div class="empty-log">Chưa chặn request quảng cáo nào.</div>
+            </div>
+        </section>
+
+        <!-- Footer Actions -->
+        <footer class="footer-actions">
+            <button id="btn-open-bench" class="btn-ghost">Benchmark Wasm</button>
+            <button id="btn-reset-stats" class="btn-ghost danger">Đặt lại thống kê</button>
+        </footer>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

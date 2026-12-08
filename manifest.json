@@ -1,0 +1,50 @@
+{
+  "manifest_version": 2,
+  "name": "Aho-Corasick AdBlocker (C++ WebAssembly)",
+  "version": "1.0.0",
+  "description": "Extension chặn quảng cáo ứng dụng thuật toán Aho-Corasick viết bằng C++ biên dịch WebAssembly (Manifest V2 - webRequestBlocking).",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "aho-corasick-adblocker@project1.local",
+      "strict_min_version": "109.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "browser_action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Aho-Corasick AdBlocker (C++ Wasm)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "webRequest",
+    "webRequestBlocking",
+    "<all_urls>",
+    "storage",
+    "tabs"
+  ],
+  "background": {
+    "page": "background.html",
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+}

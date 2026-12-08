@@ -1,0 +1,12 @@
+# OS & Editor files
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+
+# Build & temporary artifacts
+*.o
+*.obj
+*.exe
+*.log
+node_modules/
